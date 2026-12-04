@@ -2206,6 +2206,7 @@
     }
   </style>
   <link rel="stylesheet" href="collections.css" />
+  <link rel="stylesheet" href="split.css" />
 </head>
 
 <body>
@@ -2306,6 +2307,13 @@
                 data-i18n-title="helpTitle" data-i18n-aria="helpTitle"
                 title="Help" aria-label="Help">?</button>
 
+        <button type="button" class="settings-btn" id="btnSettings" onclick="toggleSettings()"
+                aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsOverlay"
+                data-i18n-title="settings" data-i18n-aria="settings"
+                title="Settings" aria-label="Settings">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+
         <div class="lang-select" id="langSelect" hidden>
           <div class="lang-backdrop" onclick="closeLangMenu()"></div>
           <button type="button" class="lang-select-btn" id="langSelectBtn"
@@ -2355,6 +2363,56 @@
 
   <div class="content-area" id="contentArea"><p class="loading-text" role="status">Loading the collections…</p></div>
 
+  <section class="split-workspace" id="splitWorkspace" aria-label="Split screen reader" hidden>
+    <div class="split-toolbar">
+      <div class="split-toolbar-group">
+        <button type="button" class="split-ctrl-btn" id="btnSplitSwap" onclick="swapSplitPanes()" title="Swap panes">⇄ Swap</button>
+        <button type="button" class="split-ctrl-btn is-accent" id="btnFindSelection" onclick="matchSelectedPassageInOtherPane()" hidden>Find in other pane</button>
+      </div>
+      <div class="split-toolbar-group">
+        <span class="split-search-summary" id="splitSearchSummary" role="status" aria-live="polite"></span>
+        <button type="button" class="split-ctrl-btn" id="btnSplitClose" onclick="closeSplitMode()" title="Exit split screen" aria-label="Exit split screen">✕ Exit split</button>
+      </div>
+    </div>
+    <div class="split-panes" id="splitPanes" data-orientation="vertical">
+      <div class="split-pane is-active" id="splitPaneA" onclick="setActiveSplitPane('A')">
+        <div class="split-pane-header" id="splitPaneHeaderA">
+          <span class="split-pane-badge">Pane 1</span>
+          <div class="split-vol-group" role="group" aria-label="Pane 1 volume">
+            <button type="button" class="split-vol-btn" data-vol="E" onclick="setSplitPaneVolume('A','E')">E</button>
+            <button type="button" class="split-vol-btn" data-vol="WAM" onclick="setSplitPaneVolume('A','WAM')">Wam</button>
+            <button type="button" class="split-vol-btn" data-vol="PRAYERS" onclick="setSplitPaneVolume('A','PRAYERS')">Prayers</button>
+          </div>
+          <select class="split-text-select" id="splitSelectA" aria-label="Select text for Pane 1" onchange="setSplitPaneSection('A', this.value)"></select>
+          <div class="split-match-nav" id="splitMatchNavA" hidden>
+            <span class="split-match-count" id="splitMatchCountA">0</span>
+            <button type="button" class="split-match-btn" onclick="stepSplitMatch('A', -1)" title="Previous match in Pane 1" aria-label="Previous match in Pane 1">‹</button>
+            <button type="button" class="split-match-btn" onclick="stepSplitMatch('A', 1)" title="Next match in Pane 1" aria-label="Next match in Pane 1">›</button>
+          </div>
+        </div>
+        <div class="split-pane-body" id="splitPaneBodyA"></div>
+      </div>
+      <div class="split-divider" id="splitDivider" role="separator" tabindex="0" aria-label="Resize split panes" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" title="Drag to resize · Double-click to reset"></div>
+      <div class="split-pane" id="splitPaneB" onclick="setActiveSplitPane('B')">
+        <div class="split-pane-header" id="splitPaneHeaderB">
+          <span class="split-pane-badge">Pane 2</span>
+          <div class="split-vol-group" role="group" aria-label="Pane 2 volume">
+            <button type="button" class="split-vol-btn" data-vol="E" onclick="setSplitPaneVolume('B','E')">E</button>
+            <button type="button" class="split-vol-btn" data-vol="WAM" onclick="setSplitPaneVolume('B','WAM')">Wam</button>
+            <button type="button" class="split-vol-btn" data-vol="PRAYERS" onclick="setSplitPaneVolume('B','PRAYERS')">Prayers</button>
+          </div>
+          <select class="split-text-select" id="splitSelectB" aria-label="Select text for Pane 2" onchange="setSplitPaneSection('B', this.value)"></select>
+          <div class="split-match-nav" id="splitMatchNavB" hidden>
+            <span class="split-match-count" id="splitMatchCountB">0</span>
+            <button type="button" class="split-match-btn" onclick="stepSplitMatch('B', -1)" title="Previous match in Pane 2" aria-label="Previous match in Pane 2">‹</button>
+            <button type="button" class="split-match-btn" onclick="stepSplitMatch('B', 1)" title="Next match in Pane 2" aria-label="Next match in Pane 2">›</button>
+          </div>
+        </div>
+        <div class="split-pane-body" id="splitPaneBodyB"></div>
+      </div>
+    </div>
+  </section>
+
   <button class="scroll-top-btn" id="scrollTopBtn" onclick="scrollToTop()" data-i18n-title="scrollTop" data-i18n-aria="scrollTop" title="Beginning of this title; tap again for the previous title" aria-label="Beginning of this title; tap again for the previous title">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
   </button>
@@ -2384,6 +2442,7 @@
         <button type="button" class="bar-btn" id="btnPage" onclick="toggleReadingMode()" aria-pressed="false" data-i18n-title="barPages" data-i18n-aria="barPages" title="Page turning mode" aria-label="Page turning mode">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
         </button>
+
         <button class="bar-btn" id="btnFS" onclick="toggleFullScreen()" data-i18n-title="barFullscreen" data-i18n-aria="barFullscreen" title="Fullscreen" aria-label="Fullscreen">
           <svg id="iconFSEnter" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
           <svg id="iconFSExit" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
@@ -2419,6 +2478,53 @@
     <svg class="help-wires" id="helpWires" width="100%" height="100%" aria-hidden="true"></svg>
     <div class="help-labels" id="helpLabels" aria-hidden="true"></div>
     <div class="help-hint" id="helpHint" data-i18n="helpDismiss" aria-hidden="true">Tap anywhere to close</div>
+  </div>
+
+  <div class="settings-overlay" id="settingsOverlay" hidden>
+    <button type="button" class="settings-dismiss" onclick="closeSettings(true)" aria-label="Close settings"></button>
+    <div class="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="settings-head">
+        <h2 class="settings-title" id="settingsTitle" data-i18n="settings">Settings</h2>
+        <button type="button" class="settings-close" id="settingsClose" onclick="closeSettings(true)" title="Close" aria-label="Close settings">✕</button>
+      </div>
+      <div class="settings-body">
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <label class="settings-label" for="splitMasterToggle">Split screen</label>
+            <span class="settings-desc">Browse two texts side by side with cross-pane search highlighting</span>
+          </div>
+          <label class="settings-switch">
+            <input type="checkbox" id="splitMasterToggle" onchange="setSplitEnabled(this.checked)" />
+            <span class="settings-slider"></span>
+          </label>
+        </div>
+        <div class="settings-sub" id="splitSettingsOptions" hidden>
+          <div class="settings-group">
+            <span class="settings-group-label">Orientation</span>
+            <div class="settings-segmented" role="radiogroup" aria-label="Split orientation">
+              <button type="button" class="settings-seg-btn" data-split-orient="auto" onclick="setSplitOrientation('auto')">Auto</button>
+              <button type="button" class="settings-seg-btn" data-split-orient="vertical" onclick="setSplitOrientation('vertical')">Side-by-Side</button>
+              <button type="button" class="settings-seg-btn" data-split-orient="horizontal" onclick="setSplitOrientation('horizontal')">Top / Bottom</button>
+            </div>
+          </div>
+          <div class="settings-group">
+            <span class="settings-group-label">Split divider</span>
+            <div class="settings-segmented" role="radiogroup" aria-label="Split divider mode">
+              <button type="button" class="settings-seg-btn" data-split-divider="fixed" onclick="setSplitDividerMode('fixed')">50% Fixed</button>
+              <button type="button" class="settings-seg-btn" data-split-divider="draggable" onclick="setSplitDividerMode('draggable')">Draggable</button>
+            </div>
+          </div>
+          <div class="settings-group">
+            <span class="settings-group-label">Text size</span>
+            <div class="settings-segmented" role="radiogroup" aria-label="Split text sizing">
+              <button type="button" class="settings-seg-btn" data-split-sizing="optimal" onclick="setSplitTextSizing('optimal')">Optimal</button>
+              <button type="button" class="settings-seg-btn" data-split-sizing="free" onclick="setSplitTextSizing('free')">Free size</button>
+            </div>
+            <span class="settings-desc">Optimal adapts to pane width; Free size uses the bottom + / − controls.</span>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ══════════════════════════════════════════════════════
@@ -2498,6 +2604,7 @@
 <script src="collections.js" defer></script>
 <script src="gestures.js" defer></script>
 <script src="app.js" defer></script>
+<script src="split.js" defer></script>
 
 </body>
 </html>

@@ -58,6 +58,7 @@ const UI_STRINGS = {
     barSmaller: 'Smaller text',
     barLarger: 'Larger text',
     barPages: 'Page turning mode',
+    barSplit: 'Split screen',
     scrollTop: 'Beginning of this title; tap again for the previous title',
 
     dlgDone: 'Done',
@@ -294,6 +295,7 @@ function syncScriptToggles() {
 function applyLangs() {
   const anchor = captureReadingAnchor();
   syncScriptToggles();
+  if (typeof syncSplitScriptClasses === 'function') syncSplitScriptClasses();
   // Which runs are visible changes every block's height.
   invalidateGeometry();
   if (state.readingMode === 'pages') layoutReadingPage(anchor);
@@ -313,6 +315,17 @@ function toggleLang(which) {
 
 /* Keep the visible character, not a pixel offset in the entire volume. */
 function changeFontSize(delta, step = 2) {
+  if (typeof isSplitMode === 'function' && isSplitMode()) {
+    if (typeof splitState === 'object' && splitState.textSizing === 'optimal' && typeof setSplitTextSizing === 'function') {
+      setSplitTextSizing('free', true);
+    }
+    const next = Math.max(12, Math.min(40, state.fontSize + delta * step));
+    if (next === state.fontSize) return;
+    state.fontSize = next;
+    applyFontSize();
+    saveState();
+    return;
+  }
   const next = Math.max(12, Math.min(40, state.fontSize + delta * step));
   if (next === state.fontSize) return;
   const anchor = captureReadingAnchor();
@@ -332,6 +345,7 @@ function applyFontSize() {
   // garland — when only the liturgy needs resizing.
   const area = document.getElementById('contentArea');
   (area || document.documentElement).style.setProperty('--reader-fs', state.fontSize + 'px');
+  if (typeof applySplitFontSize === 'function') applySplitFontSize();
   invalidateGeometry();
 }
 
@@ -515,6 +529,11 @@ if (typeof ResizeObserver !== 'undefined') {
 function jumpToIndex(i) {
   const link = INDEX_LINKS[i];
   if (!link) return;
+  if (typeof isSplitMode === 'function' && isSplitMode()) {
+    closeIndex();
+    jumpSplitPaneToBlock(splitState.activePane, link.tab, TABS_DATA[link.tab][link.sectionIdx].blocks[0].id);
+    return;
+  }
   jumpToSource(link.tab, TABS_DATA[link.tab][link.sectionIdx].blocks[0].id);
 }
 
@@ -1453,6 +1472,10 @@ function normalizeSearch(text) {
 
 function clearSearchHighlight() {
   CSS.highlights?.delete('search-match');
+  CSS.highlights?.delete('search-match-active');
+  if (typeof isSplitMode === 'function' && isSplitMode() && typeof refreshSplitHighlights === 'function') {
+    refreshSplitHighlights('');
+  }
 }
 
 function closeSearch(restoreFocus = false) {
@@ -1488,17 +1511,27 @@ function runSearch() {
         folded:normalizeSearch(block.tibetan), heading:!!block.heading
       }))));
   }
-  const matches = searchRecords.filter(record => COLLECTIONS[state.collection].tabs.includes(record.tab) && record.folded.includes(searchQuery));
+  const splitActive = typeof isSplitMode === 'function' && isSplitMode();
+  const allowedTabs = splitActive ? ['E', 'WAM', 'PRAYERS'] : COLLECTIONS[state.collection].tabs;
+  const matches = searchRecords.filter(record => allowedTabs.includes(record.tab) && record.folded.includes(searchQuery));
   // Titles first; retain volume and source order within each group.
   matches.sort((a, b) => Number(b.heading) - Number(a.heading));
   searchResults = matches.slice(0, SEARCH_LIMIT);
   status.textContent = matches.length ? matches.length + (matches.length === 1 ? ' passage' : ' passages') +
-    (matches.length > SEARCH_LIMIT ? ' · First ' + SEARCH_LIMIT + ' shown' : '') : 'No matching text in this collection.';
-  list.innerHTML = searchResults.map((record, i) =>
-    '<button type="button" class="search-result" onclick="openSearchResult(' + i + ')">' +
-    '<span class="search-result-volume">' + tabLabel(record.tab) + '</span>' +
-    '<span class="search-result-title" lang="bo">' + esc(record.title) + '</span>' +
-    '<span class="search-result-snippet" lang="bo">' + searchSnippet(record.text, searchQuery) + '</span></button>').join('');
+    (matches.length > SEARCH_LIMIT ? ' · First ' + SEARCH_LIMIT + ' shown' : '') : (splitActive ? 'No matching text in E, Wam, or Prayers.' : 'No matching text in this collection.');
+  list.innerHTML = searchResults.map((record, i) => {
+    const mainBtn = '<button type="button" class="search-result" onclick="openSearchResult(' + i + ')">' +
+      '<span class="search-result-volume">' + tabLabel(record.tab) + '</span>' +
+      '<span class="search-result-title" lang="bo">' + esc(record.title) + '</span>' +
+      '<span class="search-result-snippet" lang="bo">' + searchSnippet(record.text, searchQuery) + '</span></button>';
+    if (!splitActive) return mainBtn;
+    return '<div class="search-result-split">' + mainBtn +
+      '<div class="search-pane-actions">' +
+      '<button type="button" class="search-pane-btn" onclick="openSearchResult(' + i + ', \'A\')" title="Open in Pane 1">Pane 1</button>' +
+      '<button type="button" class="search-pane-btn" onclick="openSearchResult(' + i + ', \'B\')" title="Open in Pane 2">Pane 2</button>' +
+      '</div></div>';
+  }).join('');
+  if (splitActive && typeof refreshSplitHighlights === 'function') refreshSplitHighlights(searchQuery);
   panel.hidden = false;
   input.setAttribute('aria-expanded', 'true');
 }
@@ -1554,12 +1587,16 @@ function findSearchRange(block, query) {
   return null;
 }
 
-function openSearchResult(i) {
+function openSearchResult(i, targetPane) {
   const result = searchResults[i];
   if (!result) return;
   const query = searchQuery;
   document.getElementById('readerSearch').blur();
   closeSearch();
+  if (typeof isSplitMode === 'function' && isSplitMode() && typeof jumpSplitPaneToBlock === 'function') {
+    jumpSplitPaneToBlock(targetPane || splitState.activePane, result.tab, result.bid, query);
+    return;
+  }
   jumpToSource(result.tab, result.bid, query);
 }
 
@@ -1665,6 +1702,7 @@ const HELP_TARGETS = [
   { sel: '#btnPho',                                key: 'helpPho' },
   { sel: '#btnEng',                                key: 'helpEng' },
   { sel: '#helpBtn',                               key: 'helpTitle' },
+  { sel: '#btnSettings',                           key: 'settings' },
   { sel: '#langSelectBtn',                         key: 'langMenu' },
   { sel: '.tab-btn[data-tab="E"]',              key: 'tabE' },
   { sel: '.tab-btn[data-tab="INDEX"]',             key: 'tabIndex' },
