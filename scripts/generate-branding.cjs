@@ -16,9 +16,8 @@ async function main() {
     icons[size] = dataURL('png', bytes);
   }
   // Extra margin keeps the complete emblem within Android's circular safe zone.
-  const inset = await sharp(source).resize(410, 410).png().toBuffer();
-  const maskable = await sharp({create:{width:512,height:512,channels:3,background:'#080e18'}})
-    .composite([{input:inset,left:51,top:51}]).png().toBuffer();
+  const maskable = await sharp(source).resize(410, 410)
+    .extend({top:51, bottom:51, left:51, right:51, extendWith:'copy'}).png().toBuffer();
   fs.writeFileSync(path.join(assets, 'icon-maskable-512.png'), maskable);
   const head = `<!-- EWAM_BRANDING_HEAD_START -->
   <link rel="icon" type="image/png" sizes="32x32" href="assets/branding/icon-32.png" />
