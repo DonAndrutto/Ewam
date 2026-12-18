@@ -2183,6 +2183,8 @@
     .paged-reading *, .paged-reading *::before, .paged-reading *::after {
       animation:none !important; transition:none !important; scroll-behavior:auto !important;
     }
+    /* Keep the margins touchable without widening the text columns. */
+    .paged-reading #readingSurface { position:fixed; inset:0; touch-action:none; }
     .paged-reading .content-area { position:fixed; top:var(--page-top); left:0; right:0;
       height:var(--page-height); padding:0 16px; overflow:hidden;
       font-size:min(var(--reader-fs),var(--page-font-cap)); }
@@ -2361,7 +2363,9 @@
       </div>
   </div>
 
-  <div class="content-area" id="contentArea"><p class="loading-text" role="status">Loading the collections…</p></div>
+  <div id="readingSurface">
+    <div class="content-area" id="contentArea"><p class="loading-text" role="status">Loading the collections…</p></div>
+  </div>
 
   <section class="split-workspace" id="splitWorkspace" aria-label="Split screen reader" hidden>
     <div class="split-toolbar">

@@ -15,7 +15,7 @@ async function main() {
   const send = (type, points) => cdp.send('Input.dispatchTouchEvent', {type,
     touchPoints:points.map(([x,y,id]) => ({x,y,id,radiusX:3,radiusY:3,force:1}))});
   async function touchListeners() {
-    const {result} = await cdp.send('Runtime.evaluate', {expression:'document.getElementById("contentArea")'});
+    const {result} = await cdp.send('Runtime.evaluate', {expression:'document.getElementById("readingSurface")'});
     const {listeners} = await cdp.send('DOMDebugger.getEventListeners', {objectId:result.objectId});
     return listeners.filter(listener => listener.type.startsWith('touch')).map(listener => ({type:listener.type,passive:listener.passive}));
   }
@@ -68,8 +68,17 @@ async function main() {
     await swipe([320,250],[70,250],true);
     assert.deepEqual(await position(), {section:1,index:0}, 'cancelled swipe is ignored');
 
-    // Native touch taps still use the existing edge controls.
-    await page.waitForTimeout(750);
+    // A swipe can start in either half, and the next press is independent.
+    await swipe([155,610],[112,635]);
+    assert.deepEqual(await position(), {section:1,index:1}, 'short horizontal swipe near the bottom');
+    await page.locator('#contentArea').dispatchEvent('click', {detail:1,clientX:112,clientY:635});
+    assert.deepEqual(await position(), {section:1,index:1}, 'synthetic click after swipe is ignored');
+    await page.touchscreen.tap(145,350);
+    assert.deepEqual(await position(), {section:1,index:0}, 'left half immediately after a swipe');
+    await page.touchscreen.tap(235,350);
+    assert.deepEqual(await position(), {section:1,index:1}, 'right half near the middle');
+    await swipe([230,175],[330,180]);
+    assert.deepEqual(await position(), {section:1,index:0}, 'right swipe starting on the right');
     await page.touchscreen.tap(370,250);
     assert.deepEqual(await position(), {section:1,index:1});
     await page.evaluate(() => {window.gestureAnchor = captureReadingAnchor();});
@@ -100,6 +109,10 @@ async function main() {
     await swipe([320,250],[70,250]);
     assert.deepEqual(await position(),beforeSelection,'selected text is not paged by dragging');
     await page.evaluate(() => getSelection().removeAllRanges());
+    await page.locator('#collectionBtn').click();
+    await page.touchscreen.tap(275,520);
+    assert.equal(await page.locator('#collectionMenu').isHidden(),true);
+    assert.deepEqual(await position(),beforeSelection,'dismissing the collection menu does not turn a page');
     await page.locator('[data-tab="INDEX"]').click();
     const beforeIndex=await position();
     await swipe([320,700],[70,700]);
@@ -117,6 +130,16 @@ async function main() {
     await swipe([320,150],[70,150]);
     assert.notDeepEqual(await position(),fullscreenBefore,'fullscreen swipe');
     await page.evaluate(() => {isFullScreen=false;document.body.classList.remove('fullscreen');updateFSIcon();layoutReadingPage();});
+    // Wide screens have empty margins outside the centered text column.
+    await page.setViewportSize({width:1280,height:800});
+    await settled();
+    await page.evaluate(() => {readingPage.section=1; readingPage.index=0; layoutReadingPage();});
+    await swipe([1220,400],[1020,400]);
+    assert.notDeepEqual(await position(),{section:1,index:0},'swipe in right margin');
+    await page.touchscreen.tap(70,400);
+    assert.deepEqual(await position(),{section:1,index:0},'tap in left margin');
+    await page.setViewportSize({width:390,height:844});
+    await settled();
     await page.locator('#btnPage').click();
     assert.deepEqual(await touchListeners(),[],'switching to scroll mode removes all custom touch handlers');
     await page.evaluate(() => window.scrollTo(0,0));
@@ -146,6 +169,26 @@ async function main() {
     assert.equal(await page.evaluate(() => state.fontSize),40);
     await page.evaluate(() => {state.fontSize=16;applyFontSize();switchCollection('EWAM');});
     await settled();
+    // Start on a real link in the E volume's contents list.
+    const link = await page.evaluate(() => {
+      const item = document.querySelector('#contentArea .karchak-link');
+      layoutReadingPage({block:item});
+      const rect = item.getClientRects()[0];
+      const target = document.getElementById(item.dataset.targetBid);
+      const x = rect.left+rect.width/2, y = rect.top+rect.height/2;
+      return {x, y, hit:document.elementFromPoint(x,y)?.closest('a') === item,
+        section:trackedSectionNodes.indexOf(target.closest('.section-block'))};
+    });
+    const contents = await position();
+    assert.ok(link.hit, 'swipe starts directly on the title link');
+    await swipe([link.x,link.y],[link.x-80,link.y]);
+    assert.deepEqual(await position(),{...contents,index:contents.index+1},'swiping on a link advances one page');
+    await swipe([80,350],[240,350]);
+    assert.deepEqual(await position(),contents);
+    await page.touchscreen.tap(link.x,link.y);
+    // jumpToSource schedules the linked title for the next animation frame.
+    await page.waitForFunction(section => readingPage.section === section, link.section, {timeout:3000});
+
     await pinch(90,160);
     assert.equal(await page.evaluate(() => state.fontSize),17,'Ewam uses the shared gestures');
     await page.reload();await settled();
