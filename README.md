@@ -25,17 +25,19 @@ reopening, resizing and rotating can restore the reading position.
 
 The page icon between **+** and **Fullscreen** switches between scrolling and
 page turning. Pages use native columns, keep whole lines and reflow in portrait
-or landscape. Turn pages with arrows, left/right edge taps, keyboard arrows,
-Page Up/Down, or Space / Shift+Space. Index and search navigate to the right page.
-In page mode, swipe left for the next page and right for the previous page.
+or landscape. Tap the right half for the next page or the left half for the
+previous page. Swipe anywhere on the page, left to go forward or right to go
+back. Tapping a contents link still opens that text. You can also use the
+onscreen arrows, keyboard arrows, Page Up/Down, or Space / Shift+Space.
+Index and search navigate to the right page.
 Pinch inward to decrease the text size by 1, or spread two fingers to increase
 it by 1, once per gesture in page mode, retaining the reading position.
 All custom touch gesture handlers are removed in scroll mode to keep scrolling
 native. Use the toolbar controls to resize text in scroll mode.
 Search covers the active collection (both E and Wam when E Wam is selected).
 
-Fullscreen hides the header and controls except its exit icon. Edge taps and
-keyboard page turns remain available. The up arrow returns to the current
+Fullscreen hides the header and controls except its exit icon. Taps, swipes
+and keyboard page turns remain available. The up arrow returns to the current
 text's beginning; repeated taps step backward through texts.
 
 ## Install and offline use

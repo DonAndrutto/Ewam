@@ -2,14 +2,22 @@
 // are callbacks so Ngondro and Vajracchedika can use the same implementation.
 function installReaderGestures(area, {isPageMode, isBlocked, turnPage, resizeText}) {
   let gesture = null;
-  let ignoreClickUntil = 0;
+  let ignoreClick = false;
   const distance = touches => Math.hypot(touches[0].clientX - touches[1].clientX,
     touches[0].clientY - touches[1].clientY);
   const eligible = target => isPageMode() && !isBlocked(target) && window.getSelection().isCollapsed;
   const consume = event => {
     if (event.cancelable) event.preventDefault();
-    ignoreClickUntil = performance.now() + 700;
+    ignoreClick = true;
   };
+
+  // A new press can turn immediately, even after a swipe. Remember whether
+  // this press started by dismissing a menu or clearing a text selection.
+  function onPointerDown(event) {
+    if (!event.isPrimary) return;
+    ignoreClick = !eligible(event.target);
+    if (event.pointerType === 'touch') gesture = ignoreClick ? {kind:'ignore'} : null;
+  }
 
   function onTouchStart(event) {
     const touches = [...event.touches];
@@ -24,9 +32,9 @@ function installReaderGestures(area, {isPageMode, isBlocked, turnPage, resizeTex
       consume(event);
     } else if (touches.length === 1) {
       const touch = touches[0];
+      ignoreClick = false;
       gesture = {kind:'swipe', id:touch.identifier, x:touch.clientX, y:touch.clientY,
-        lastX:touch.clientX, lastY:touch.clientY, started:performance.now(),
-        paged:isPageMode(), vertical:false};
+        lastX:touch.clientX, lastY:touch.clientY, vertical:false};
     }
   }
 
@@ -44,8 +52,9 @@ function installReaderGestures(area, {isPageMode, isBlocked, turnPage, resizeTex
     gesture.lastX = touch.clientX;
     gesture.lastY = touch.clientY;
     const dx = Math.abs(gesture.lastX - gesture.x), dy = Math.abs(gesture.lastY - gesture.y);
-    if (dy > 12 && dy > dx) gesture.vertical = true;
-    if (gesture.paged && !gesture.vertical && dx > 8 && dx > dy * 1.4) consume(event);
+    if (Math.max(dx, dy) > 10) ignoreClick = true;
+    if (dy > 16 && dy > dx * 1.5) gesture.vertical = true;
+    if (!gesture.vertical && dx > 8 && dx > dy * 1.2) consume(event);
   }
 
   function onTouchEnd(event) {
@@ -64,8 +73,8 @@ function installReaderGestures(area, {isPageMode, isBlocked, turnPage, resizeTex
       const touch = [...event.changedTouches].find(touch => touch.identifier === gesture.id);
       const dx = (touch?.clientX ?? gesture.lastX) - gesture.x;
       const dy = (touch?.clientY ?? gesture.lastY) - gesture.y;
-      if (gesture.paged && isPageMode() && !gesture.vertical && eligible(event.target) &&
-          performance.now() - gesture.started < 800 && Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (!gesture.vertical && eligible(event.target) &&
+          Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy) * 1.2) {
         consume(event);
         turnPage(dx < 0 ? 1 : -1);
       }
@@ -74,14 +83,13 @@ function installReaderGestures(area, {isPageMode, isBlocked, turnPage, resizeTex
   }
 
   function onTouchCancel() {
-    if (gesture?.kind === 'pinch') ignoreClickUntil = performance.now() + 700;
+    ignoreClick = true;
     gesture = null;
   }
 
-  // Some browsers synthesize an edge-tap click after a swipe/pinch. Do not
-  // turn a second page; ordinary taps and keyboard activation still work.
+  // Suppress a synthetic click from the same gesture, including on links.
   function onClick(event) {
-    if (event.detail && performance.now() < ignoreClickUntil) {
+    if (event.detail && ignoreClick) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
@@ -91,6 +99,7 @@ function installReaderGestures(area, {isPageMode, isBlocked, turnPage, resizeTex
   // scrolling. Register them only while pages own the gesture, and remove
   // them entirely when scrolling is native again.
   const listeners = [
+    ['pointerdown', onPointerDown, {capture:true}],
     ['touchstart', onTouchStart, {passive:false}],
     ['touchmove', onTouchMove, {passive:false}],
     ['touchend', onTouchEnd, {passive:false}],
@@ -102,7 +111,7 @@ function installReaderGestures(area, {isPageMode, isBlocked, turnPage, resizeTex
     const next = isPageMode();
     if (next === enabled) return;
     gesture = null;
-    ignoreClickUntil = 0;
+    ignoreClick = false;
     enabled = next;
     for (const [type, listener, options] of listeners) {
       if (enabled) area.addEventListener(type, listener, options);
